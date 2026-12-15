@@ -1,0 +1,12 @@
+.vs/
+.vscode/
+bin/
+obj/
+*.pdb
+*.user
+*.suo
+*.log
+*.tmp
+settings.json
+Thumbs.db
+Desktop.ini

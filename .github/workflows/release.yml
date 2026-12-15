@@ -1,0 +1,33 @@
+name: Publish Windows EXE
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'download/UltimateCustomBryabrinPlayer.exe'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the download and publish the versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd download && sha256sum --check SHA256SUMS.txt)
+          version=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("UltimateCustomBryabrinPlayer.csproj").findtext("./PropertyGroup/Version"))')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release create "v$version" --target "$GITHUB_SHA" \
+            --title "UltimateCustomBryabrinPlayer $version" \
+            --notes "Windows 10/11 · .NET Framework 4.8+. Скачайте EXE и запустите его. Caps Lock + Tab открывает микшер. Расширение для VK и YouTube доступно в меню значка в трее." \
+            download/UltimateCustomBryabrinPlayer.exe download/SHA256SUMS.txt
