@@ -2,7 +2,7 @@
 
 Компактный микшер громкости для игр на Windows. Открой панель поверх игры, убавь голосовой чат или поставь музыку на паузу, не переключаясь между окнами.
 
-**[Скачать для Windows · EXE, 111 КБ](https://github.com/Liberighty/UltimateCustomBryabrinPlayer/raw/refs/heads/main/download/UltimateCustomBryabrinPlayer.exe)** · [Контрольная сумма SHA-256](download/SHA256SUMS.txt) · [Исходники ZIP](https://github.com/Liberighty/UltimateCustomBryabrinPlayer/archive/refs/heads/main.zip)
+**[Скачать для Windows · EXE, 110 КБ](https://github.com/Liberighty/UltimateCustomBryabrinPlayer/raw/refs/heads/main/download/UltimateCustomBryabrinPlayer.exe)** · [Контрольная сумма SHA-256](download/SHA256SUMS.txt) · [Исходники ZIP](https://github.com/Liberighty/UltimateCustomBryabrinPlayer/archive/refs/heads/main.zip)
 
 ## Быстрый старт
 
@@ -47,7 +47,7 @@
 
 Микшер обрабатывает нажатия клавиш в Windows для глобальных сочетаний. В файл настроек попадают назначенные сочетания, пути приложений с назначенным мутом, параметры панели и её положение. История звука остаётся в памяти. Микшер не записывает звук и не отправляет историю на сервер. Для связи с расширением используется только локальный адрес на этом компьютере.
 
-Случайные заголовки про Копейск и вымышленного персонажа Брябрина — шутки. Совпадения с реальными людьми и событиями случайны.
+При открытии панели случайно выбирается одна из надписей про Копейск или Брябрина. Два раза подряд одна и та же надпись не появляется.
 
 ## Сборка из исходников
 

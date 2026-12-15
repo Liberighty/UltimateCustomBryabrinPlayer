@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>2.4.0</Version>
+    <Version>2.4.1</Version>
     <Product>Ultimate Custom Bryabrin Player</Product>
     <Description>Микшер громкости и управление воспроизведением для Windows</Description>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>

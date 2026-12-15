@@ -225,7 +225,7 @@ namespace Bryabrin
             menu.Items.Add("Настройки", null, (_, __) => OpenSettings(null));
             menu.Items.Add("Расширение для VK и YouTube…", null, (_, __) => ExtensionFiles.Show());
             menu.Items.Add("Выход", null, (_, __) => { quitting = true; Application.Current.Shutdown(); });
-            tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "Микшер звука 2.4", ContextMenuStrip = menu, Visible = true };
+            tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "Микшер звука 2.4.1", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += (_, __) => TogglePanel();
             ApplyMediaVisibility();
             UpdateHint();
@@ -897,7 +897,7 @@ namespace Bryabrin
 
     internal static class Native
     {
-        internal const int Version = 6;
+        internal const int Version = 7;
         [StructLayout(LayoutKind.Sequential)]
         internal struct Rect
         {
