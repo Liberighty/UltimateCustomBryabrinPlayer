@@ -21,7 +21,7 @@ namespace Bryabrin
         private int recordingVersion;
 
         public SettingsPanel(Preferences draft, KeyboardShortcuts keyboard, Action<Preferences> apply,
-            Func<Preferences, string> saveShortcuts)
+            Func<Preferences, string> saveShortcuts, Action configureBrowser)
         {
             this.draft = draft;
             this.keyboard = keyboard;
@@ -90,6 +90,13 @@ namespace Bryabrin
             columnsLine.Children.Add(columnButtons);
             columnsLine.Children.Add(Theme.Label("Столбцы приложений", 13, Theme.Text, true));
             Children.Add(Theme.Card(columnsLine));
+
+            var browserLine = new DockPanel();
+            var setup = Theme.Button("Подключить браузер", configureBrowser, "Установка расширения и проверка связи");
+            DockPanel.SetDock(setup, Dock.Right);
+            browserLine.Children.Add(setup);
+            browserLine.Children.Add(Theme.Label("VK и YouTube", 13, Theme.Text, true));
+            Children.Add(Theme.Card(browserLine));
 
             var muteHeading = Theme.Label("Клавиши мута приложений", 13, Theme.Text, true);
             muteHeading.Margin = new Thickness(0, 9, 0, 4);

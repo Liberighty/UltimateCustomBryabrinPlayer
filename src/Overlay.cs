@@ -19,8 +19,9 @@ namespace Bryabrin
     internal static class Program
     {
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
+            bool setup = args.Contains("--browser-setup", StringComparer.OrdinalIgnoreCase);
             using (var mutex = new Mutex(true, "Local\\UltimateCustomBryabrinPlayer", out bool first))
             {
                 if (!first)
@@ -32,7 +33,7 @@ namespace Bryabrin
                             && version.ToInt64() < Native.Version)
                             MessageBox.Show("В трее работает предыдущая сборка. Выбери «Выход» в её меню и запусти новый EXE снова.",
                                 Overlay.WindowTitle, MessageBoxButton.OK, MessageBoxImage.Information);
-                        else Native.PostMessage(existing, Native.ShowMixer, IntPtr.Zero, IntPtr.Zero);
+                        else Native.PostMessage(existing, setup ? Native.ShowBrowserSetup : Native.ShowMixer, IntPtr.Zero, IntPtr.Zero);
                     }
                     return;
                 }
@@ -42,6 +43,7 @@ namespace Bryabrin
                     var overlay = new Overlay();
                     app.Exit += (_, __) => overlay.Release();
                     overlay.Open();
+                    if (setup) overlay.OpenBrowserSetup();
                     app.Run();
                 }
                 catch (Exception ex)
@@ -223,9 +225,9 @@ namespace Bryabrin
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Открыть микшер", null, (_, __) => Open());
             menu.Items.Add("Настройки", null, (_, __) => OpenSettings(null));
-            menu.Items.Add("Расширение для VK и YouTube…", null, (_, __) => ExtensionFiles.Show());
+            menu.Items.Add("Расширение для VK и YouTube…", null, (_, __) => ExtensionFiles.Show(media.Bridge));
             menu.Items.Add("Выход", null, (_, __) => { quitting = true; Application.Current.Shutdown(); });
-            tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "Микшер звука 2.4.1", ContextMenuStrip = menu, Visible = true };
+            tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "Микшер звука 2.5", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += (_, __) => TogglePanel();
             ApplyMediaVisibility();
             UpdateHint();
@@ -233,6 +235,8 @@ namespace Bryabrin
         }
 
         private bool quitting;
+
+        internal void OpenBrowserSetup() => ExtensionFiles.Show(media.Bridge);
 
         public void Open()
         {
@@ -433,6 +437,11 @@ namespace Bryabrin
                 handled = true;
                 return new IntPtr(3);
             }
+            if (message == Native.ShowBrowserSetup)
+            {
+                handled = true;
+                Dispatcher.BeginInvoke(new Action(OpenBrowserSetup));
+            }
             if (message == Native.ShowMixer)
             {
                 handled = true;
@@ -553,7 +562,7 @@ namespace Bryabrin
             updatingMedia = true;
             try
             {
-                var cards = await media.Refresh();
+                var cards = await media.Refresh(rows);
                 if (!Dispatcher.HasShutdownStarted)
                 {
                     systemMedia = cards;
@@ -601,7 +610,17 @@ namespace Bryabrin
                     strip.View.ToolTip = "Громкость браузера · управление воспроизведением недоступно через Windows";
                     strip.Update(card.Browser, FindMuteBinding(card.Browser.Id));
                     browserStrips.Add(card.Browser.Id, strip);
-                    mediaList.Children.Add(strip.View);
+                    if (card.App == "Яндекс Браузер" || card.App == "Google Chrome" || card.App == "Opera")
+                    {
+                        var line = new DockPanel();
+                        var connect = Theme.Button("VK / YouTube", () => ExtensionFiles.Show(media.Bridge, card.App),
+                            "Подключить плеер браузера и проверить связь");
+                        DockPanel.SetDock(connect, Dock.Right);
+                        line.Children.Add(connect);
+                        line.Children.Add(strip.View);
+                        mediaList.Children.Add(line);
+                    }
+                    else mediaList.Children.Add(strip.View);
                     continue;
                 }
                 var row = new DockPanel { LastChildFill = true };
@@ -671,7 +690,7 @@ namespace Bryabrin
                     updated.Overlay = shortcuts.Overlay;
                     updated.Mutes = shortcuts.Mutes;
                     return SavePreferences(updated);
-                });
+                }, () => ExtensionFiles.Show(media.Bridge));
                 settingsScroll.Content = settings;
                 settingsScroll.ScrollToTop();
                 settingsScroll.Visibility = Visibility.Visible;
@@ -897,7 +916,7 @@ namespace Bryabrin
 
     internal static class Native
     {
-        internal const int Version = 7;
+        internal const int Version = 9;
         [StructLayout(LayoutKind.Sequential)]
         internal struct Rect
         {
@@ -906,6 +925,7 @@ namespace Bryabrin
 
         internal const int ShowMixer = 0x8001;
         internal const int GetVersion = 0x8002;
+        internal const int ShowBrowserSetup = 0x8003;
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern IntPtr FindWindow(string className, string title);
         [DllImport("user32.dll")] internal static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);

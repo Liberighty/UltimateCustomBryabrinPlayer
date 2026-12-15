@@ -41,53 +41,52 @@ namespace Bryabrin
             return system.Concat(browser).Take(Limit).ToArray();
         }
 
-        public async Task<MediaCard[]> Refresh()
+        internal BrowserBridge Bridge => bridge;
+
+        public async Task<MediaCard[]> Refresh(MixerRow[] audio = null)
         {
-            if (bridge.Current == null && lookup == null) lookup = Task.Run(BrowserPlayer.Find);
+            var current = bridge.Current;
+            var connected = current.Where(x => x.Playing || audio == null || !audio.Any(row => row.Available &&
+                row.IsRecent && BrowserName(row.Id) == x.App && row.Peak > 0.001f)).Select(x => x.App).ToArray();
+            bool native = connected.Length == 0 || (audio != null && audio.Any(row =>
+                row.Available && row.IsRecent && BrowserName(row.Id) is string name && !connected.Contains(name)));
+            if (native && lookup == null) lookup = Task.Run(() => BrowserPlayer.Find(connected));
             var selected = new List<MediaCard>();
-            MediaCard page;
             try { selected = await ReadSystem(); }
             catch (Exception ex) when (IsMediaFailure(ex))
             {
                 manager = null;
-                page = await ReadPage();
-                if (page == null) throw;
-                cards = new List<MediaCard> { page };
-                return cards.ToArray();
+                if (bridge.Current.Length == 0 && !native) throw;
             }
-            page = await ReadPage();
-            if (page != null)
-            {
-                var existing = selected.FirstOrDefault(c => c.App == page.App);
-                if (existing != null && (page.Playing || !existing.Playing))
-                    selected.Remove(existing);
-                if (selected.Count == Limit && page.Playing && !selected[1].Playing) selected.RemoveAt(1);
-                if (selected.Count < Limit && !selected.Any(c => c.App == page.App)) selected.Add(page);
-            }
-            cards = selected;
-            return cards.ToArray();
-        }
 
-        private async Task<MediaCard> ReadPage()
-        {
-            var web = bridge.Current;
-            if (web != null)
-            {
-                lookup = null;
-                lastPage = null;
-                return new MediaCard
-                {
-                    App = "Яндекс Браузер", Artist = web.Site, Title = web.Title,
-                    Playing = web.Playing, CanPlayPause = true, CanNext = web.Next, Web = web, Bridge = bridge
-                };
-            }
             if (lookup != null && await Task.WhenAny(lookup, Task.Delay(350)) == lookup)
             {
                 var finished = lookup;
                 lookup = null;
                 lastPage = await finished;
             }
-            return lastPage;
+            if (!native) lastPage = null;
+            var web = bridge.Current.Select(state => new MediaCard
+            {
+                App = state.App, Artist = state.Site, Title = state.Title, Playing = state.Playing,
+                CanPlayPause = true, CanNext = state.Next, Web = state, Bridge = bridge
+            }).ToList();
+            if (lastPage != null && native && !connected.Contains(lastPage.App))
+            {
+                if (lastPage.Playing) web.RemoveAll(c => c.App == lastPage.App && !c.Playing);
+                if (!web.Any(c => c.App == lastPage.App)) web.Add(lastPage);
+            }
+            cards = Merge(selected, web);
+            return cards.ToArray();
+        }
+
+        internal static List<MediaCard> Merge(List<MediaCard> sessions, List<MediaCard> web)
+        {
+            // Keep the order stable when pausing one of two visible players.
+            var distinct = sessions.Where(s => !web.Any(p => p.App == s.App && (p.Playing || !s.Playing))).ToList();
+            distinct.AddRange(web.Where(p => !distinct.Any(s => s.App == p.App)));
+            var first = distinct.OrderByDescending(c => c.Playing).Take(Limit).ToList();
+            return distinct.Where(first.Contains).ToList();
         }
 
         private async Task<List<MediaCard>> ReadSystem()
@@ -122,7 +121,7 @@ namespace Bryabrin
                 }
                 catch (Exception ex) when (IsMediaFailure(ex)) { }
             }
-            return list.OrderByDescending(card => card.Playing).Take(Limit).ToList();
+            return list.OrderByDescending(card => card.Playing).ToList();
         }
 
         public static async Task<bool> Send(MediaCard card, bool next)

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Брябрин · VK и YouTube",
   "description": "Управление плеерами VK и YouTube из локального микшера UltimateCustomBryabrinPlayer.",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0gtyuSKmjhYfSeYlMe9dylljWSLywT+Br6EuWnkAf9+CmYM2yRm++FEOcl80ntxkIm+wnDL2wwjNBIk05JILJFiox1PMJqDadu1kUfceyFlqnGe+k9OU5LcgBkZCdAr7qchIrEEpKC9TGWtyMZ6qqIMysYTGsieaJOP7HiaFCfkOtmrACteXnriWSPb6Fn/gJCQ6/gS5fFiym9hfwkhqvo6zbaImpFrY6FTVkZs1tJ/Mc7MgiFpxmrZEP97RIaOxiQ7Lmj2pbWr4003+RQg1QrgcXz7wWsakbxs0csQUvY6SQ3FbYCXI0apozV56bnh2i0N0r26SS2cvOmNsVQo2oQIDAQAB",
   "host_permissions": ["http://127.0.0.1/*"],
   "background": { "service_worker": "worker.js" },

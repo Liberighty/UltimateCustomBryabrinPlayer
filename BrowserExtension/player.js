@@ -1,18 +1,24 @@
-// Only the main page player may receive a command, never an item in the feed.
+// Commands only address the main player in this document, never a feed preview.
 const youtube = location.hostname.endsWith("youtube.com");
 const token = crypto.randomUUID();
+const signature = [navigator.userAgent, ...(navigator.userAgentData?.brands || []).map(x => x.brand)].join(" ");
+const browser = /YaBrowser|Yandex/i.test(signature) ? "yandex" : /\bOPR\/|Opera/i.test(signature) ? "opera" : "chrome";
 let hasPlayed = false;
 let last = "";
+let lastUrl = "";
 
 function player() {
   if (youtube) {
-    if (location.pathname !== "/watch") return null;
-    const root = document.querySelector("#movie_player");
-    const video = root?.querySelector("video.html5-main-video");
-    if (!video || !video.currentSrc) return null;
-    const title = document.querySelector("ytd-watch-metadata h1")?.textContent.trim()
-      || document.title.replace(/ - YouTube$/, "");
-    const next = root.querySelector(".ytp-next-button:not([aria-disabled=true])");
+    const shorts = location.pathname.startsWith("/shorts/");
+    if (!shorts && location.pathname !== "/watch" && !location.pathname.startsWith("/live/")) return null;
+    const root = shorts
+      ? document.querySelector("ytd-reel-video-renderer[is-active], ytd-reel-video-renderer[active]")
+      : document.querySelector("#movie_player") || document.querySelector("ytd-watch-flexy ytd-player, ytd-player .html5-video-player");
+    const video = root?.querySelector("video.html5-main-video") || root?.querySelector("video");
+    if (!video || (video.paused && !video.currentSrc && !video.srcObject && !video.readyState)) return null;
+    const heading = shorts ? root.querySelector("h2") : document.querySelector("ytd-watch-metadata h1, #title h1");
+    const title = heading?.textContent?.trim() || document.title.replace(/ - YouTube$/, "").trim() || "YouTube";
+    const next = shorts ? null : root.querySelector(".ytp-next-button:not([aria-disabled=true]):not([disabled])");
     return { title, playing: !video.paused && !video.ended, video, next };
   }
 
@@ -30,6 +36,10 @@ function player() {
 
 function publish(force = false) {
   if (!chrome.runtime?.id) return;
+  if (youtube && location.href !== lastUrl) {
+    lastUrl = location.href;
+    hasPlayed = false;
+  }
   const media = player();
   if (media?.playing) hasPlayed = true;
   const show = media && (hasPlayed || !document.hidden);
@@ -38,9 +48,9 @@ function publish(force = false) {
     playing: media.playing, next: Boolean(media.next)
   } : null;
   const json = JSON.stringify(state);
-  if (last !== json || (force && state)) {
+  if (last !== json || force) {
     last = json;
-    chrome.runtime.sendMessage({ state }).catch(() => {});
+    chrome.runtime.sendMessage({ browser, state }).catch(() => {});
   }
 }
 
@@ -65,10 +75,14 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
   reply(true);
 });
 
-for (const event of ["play", "pause", "ended", "visibilitychange", "yt-navigate-finish"]) {
-  document.addEventListener(event, () => setTimeout(() => publish(true), 160), true);
+let update;
+for (const event of ["play", "playing", "loadedmetadata", "pause", "ended", "visibilitychange", "yt-navigate-finish", "yt-player-updated", "pageshow"]) {
+  document.addEventListener(event, () => {
+    clearTimeout(update);
+    update = setTimeout(() => publish(true), 140);
+  }, true);
 }
 setInterval(() => {
-  if (!document.hidden || hasPlayed) publish(true);
+  if (!document.hidden || hasPlayed || youtube && document.querySelector("#movie_player video")?.paused === false) publish(true);
 }, 5000);
 publish();

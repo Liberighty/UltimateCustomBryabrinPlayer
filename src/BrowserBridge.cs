@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -13,13 +15,17 @@ namespace Bryabrin
     [DataContract]
     internal sealed class PageState
     {
+        [DataMember(Name = "browser")] public string Browser { get; set; }
+        [DataMember(Name = "idle")] public bool Idle { get; set; }
+        public string App => Browser == "chrome" ? "Google Chrome" : Browser == "opera" ? "Opera" : "Яндекс Браузер";
+        public DateTime Updated, Changed;
         [DataMember(Name = "token")] public string Token { get; set; }
         [DataMember(Name = "site")] public string Site { get; set; }
         [DataMember(Name = "title")] public string Title { get; set; }
         [DataMember(Name = "playing")] public bool Playing { get; set; }
         [DataMember(Name = "next")] public bool Next { get; set; }
 
-        public bool SameTrack(PageState other) => other != null && other.Token == Token && other.Title == Title;
+        public bool SameTrack(PageState other) => other != null && other.App == App && other.Token == Token && other.Title == Title && other.Site == Site;
     }
 
     // The extension polls a loopback-only endpoint. An unclaimed command expires after two seconds.
@@ -30,9 +36,10 @@ namespace Bryabrin
         private readonly TcpListener server = new TcpListener(IPAddress.Loopback, Port);
         private readonly object gate = new object();
         private volatile bool closed;
-        private PageState latest;
-        private DateTime updated, expires;
-        private string pending, lastCommand;
+        private readonly Dictionary<string, PageState> sources = new Dictionary<string, PageState>();
+        private DateTime expires;
+        private string pending, lastCommand, target;
+        public bool Listening { get; private set; }
         private TaskCompletionSource<bool> completion;
 
         public BrowserBridge()
@@ -41,14 +48,26 @@ namespace Bryabrin
             {
                 server.ExclusiveAddressUse = true;
                 server.Start(4);
+                Listening = true;
                 _ = Task.Run(Listen);
             }
             catch (SocketException) { server.Stop(); }
         }
 
-        public PageState Current
+        public PageState[] Current
         {
-            get { lock (gate) return DateTime.UtcNow - updated < TimeSpan.FromSeconds(5) ? latest : null; }
+            get
+            {
+                lock (gate) return sources.Values.Where(x => !x.Idle && Fresh(x))
+                    .OrderByDescending(x => x.Playing).ThenByDescending(x => x.Changed).ToArray();
+            }
+        }
+
+        private static bool Fresh(PageState state) => DateTime.UtcNow - state.Updated < TimeSpan.FromSeconds(state.Idle ? 12 : 5);
+
+        public PageState Status(string app)
+        {
+            lock (gate) return sources.TryGetValue(app, out var state) && Fresh(state) ? state : null;
         }
 
         public async Task<bool> Send(PageState state, bool next)
@@ -56,7 +75,9 @@ namespace Bryabrin
             var request = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             lock (gate)
             {
-                if (!state.SameTrack(Current) || completion != null || (next && !state.Next)) return false;
+                var now = Status(state.App);
+                if (!state.SameTrack(now) || completion != null || (next && !now.Next)) return false;
+                target = state.App;
                 pending = next ? "next" : state.Playing ? "pause" : "play";
                 completion = request;
                 expires = DateTime.UtcNow.AddSeconds(2);
@@ -73,11 +94,13 @@ namespace Bryabrin
         {
             lock (gate)
             {
+                sources.TryGetValue(state.App, out var latest);
                 bool same = state.SameTrack(latest);
                 bool sameTab = state.Token == latest?.Token;
-                updated = DateTime.UtcNow;
-                latest = state;
-                if (completion == null) return "";
+                state.Updated = DateTime.UtcNow;
+                state.Changed = same && latest.Playing == state.Playing ? latest.Changed : state.Updated;
+                sources[state.App] = state;
+                if (completion == null || state.App != target) return "";
                 if (pending == null)
                 {
                     if (!same || (state.Playing ? "play" : "pause") == lastCommand)
@@ -87,7 +110,7 @@ namespace Bryabrin
                     }
                     return "";
                 }
-                if (!same || updated >= expires)
+                if (!same || state.Updated >= expires)
                 {
                     completion.TrySetResult(false);
                     completion = null;
@@ -160,7 +183,13 @@ namespace Bryabrin
             using (var json = new MemoryStream(buffer, offset, length, false))
             {
                 var state = (PageState)new DataContractJsonSerializer(typeof(PageState)).ReadObject(json);
-                if (state == null || !Guid.TryParse(state.Token, out _) || string.IsNullOrWhiteSpace(state.Title)
+                if (state == null || (state.Browser != null && state.Browser != "yandex" &&
+                    state.Browser != "chrome" && state.Browser != "opera")) return;
+                if (state.Idle)
+                {
+                    if (state.Browser == null || state.Token != null || state.Title != null || state.Playing) return;
+                }
+                else if (!Guid.TryParse(state.Token, out _) || string.IsNullOrWhiteSpace(state.Title)
                     || state.Title.Length > 170 || (state.Site != "VK" && state.Site != "YouTube")) return;
                 var body = Exchange(state);
                 var bytes = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: "
@@ -172,6 +201,7 @@ namespace Bryabrin
         public void Dispose()
         {
             closed = true;
+            Listening = false;
             server.Stop();
             lock (gate) completion?.TrySetResult(false);
         }

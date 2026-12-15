@@ -28,22 +28,25 @@ namespace Bryabrin
             this.next = next;
         }
 
-        internal static MediaCard Find()
+        internal static MediaCard Find(string[] connected)
         {
             MediaCard paused = null;
-            foreach (var process in Process.GetProcessesByName("browser"))
+            foreach (var processName in new[] { "browser", "chrome", "opera" })
+            foreach (var process in Process.GetProcessesByName(processName))
             {
                 using (process)
                 {
                     try
                     {
                         var handle = process.MainWindowHandle;
-                        if (handle == IntPtr.Zero || MediaShelf.BrowserName(process.MainModule.FileName) != "Яндекс Браузер") continue;
+                        if (handle == IntPtr.Zero) continue;
+                        var app = MediaShelf.BrowserName(process.MainModule.FileName);
+                        if (app == null || connected.Contains(app)) continue;
                         var player = Read(handle);
                         if (player == null) continue;
                         var card = new MediaCard
                         {
-                            App = "Яндекс Браузер", Artist = player.host, Title = player.title, Page = player,
+                            App = app, Artist = player.host, Title = player.title, Page = player,
                             Playing = player.playing, CanPlayPause = true, CanNext = player.next != null
                         };
                         if (card.Playing) return card;
@@ -102,11 +105,12 @@ namespace Bryabrin
                     if (string.IsNullOrWhiteSpace(title)) return null;
                     return new BrowserPlayer(handle, "VK", title, IsPause(toggle.Current.Name), toggle, next);
                 case "youtube.com": case "www.youtube.com":
-                    if (url.AbsolutePath != "/watch") return null;
+                    if (url.AbsolutePath != "/watch" && !url.AbsolutePath.StartsWith("/live/")) return null;
                     var movie = ById(doc, "movie_player");
                     if (movie == null) return null;
                     var controls = Buttons(movie);
-                    var play = controls.FirstOrDefault(b => b.Current.ClassName.Contains("ytp-play-button") && IsPlayback(b.Current.Name));
+                    var play = controls.FirstOrDefault(b => b.Current.ClassName.Contains("ytp-play-button") && IsPlayback(b.Current.Name))
+                        ?? controls.FirstOrDefault(b => IsPlayback(b.Current.Name) && b.Current.Name.EndsWith("(k)", StringComparison.OrdinalIgnoreCase));
                     if (play == null) return null;
                     var forward = controls.FirstOrDefault(b => b.Current.ClassName.Contains("ytp-next-button"));
                     return new BrowserPlayer(handle, "YouTube", doc.Current.Name, IsPause(play.Current.Name), play, forward);
@@ -124,7 +128,7 @@ namespace Bryabrin
         private static bool Starts(string value, params string[] prefixes) =>
             prefixes.Any(prefix => value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
         private static bool IsPause(string text) => Starts(text, "Пауза", "Приостанов", "Остановить", "Pause");
-        private static bool IsPlayback(string text) => IsPause(text) || Starts(text, "Воспроиз", "Слушать", "Продолжить", "Play");
+        private static bool IsPlayback(string text) => IsPause(text) || Starts(text, "Воспроиз", "Слушать", "Продолжить", "Смотреть", "Запустить", "Play");
         private static bool Unavailable(Exception ex) => ex is ElementNotAvailableException || ex is ElementNotEnabledException
             || ex is COMException || ex is InvalidOperationException || ex is ArgumentException || ex is TimeoutException
             || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception || ex is NotSupportedException;
