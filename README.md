@@ -2,7 +2,7 @@
 
 Компактный микшер громкости для игр на Windows. Открой панель поверх игры, убавь голосовой чат или поставь музыку на паузу, не переключаясь между окнами.
 
-**[Скачать для Windows · EXE, 111 КБ](https://github.com/uWqhes/UltimateCustomBryabrinPlayer/raw/refs/heads/main/download/UltimateCustomBryabrinPlayer.exe)** · [Контрольная сумма SHA-256](download/SHA256SUMS.txt) · [Исходники ZIP](https://github.com/uWqhes/UltimateCustomBryabrinPlayer/archive/refs/heads/main.zip)
+**[Скачать для Windows · EXE, 111 КБ](https://github.com/Liberighty/UltimateCustomBryabrinPlayer/raw/refs/heads/main/download/UltimateCustomBryabrinPlayer.exe)** · [Контрольная сумма SHA-256](download/SHA256SUMS.txt) · [Исходники ZIP](https://github.com/Liberighty/UltimateCustomBryabrinPlayer/archive/refs/heads/main.zip)
 
 ## Быстрый старт
 
